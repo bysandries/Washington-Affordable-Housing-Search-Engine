@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import ContentPage from '@/components/ContentPage'
 import PlaceList from '@/components/PlaceList'
+import PageFeedback from '@/components/PageFeedback'
 import { getLastIndexedAt, getPlaceProperties } from '@/lib/db'
 import { getPlaces } from '@/lib/places'
 import { JsonLd, absoluteUrl, breadcrumbs, cityPath, countyPath, formatDate, mapPath, money, propertyPath } from '@/lib/seo'
@@ -144,6 +145,7 @@ export default async function CityPage({ params }) {
           . Prices and availability come from public sources and change often, so confirm with each
           property.
         </p>
+        <PageFeedback kind="city" />
       </div>
     </ContentPage>
   )

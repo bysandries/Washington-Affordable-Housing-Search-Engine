@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import ContentPage from '@/components/ContentPage'
+import PageFeedback from '@/components/PageFeedback'
+import TrackedLink from '@/components/TrackedLink'
 import {
   getLastIndexedAt,
   getNeighbors,
@@ -196,9 +198,16 @@ export default async function PropertyPage({ params }) {
             Open on the map
           </Link>
           {website && (
-            <a className="btn btn-secondary" href={website} target="_blank" rel="noopener noreferrer nofollow">
+            <TrackedLink
+              className="btn btn-secondary"
+              href={website}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              event="property_website_clicked"
+              props={{ source: 'property_page' }}
+            >
               Property website
-            </a>
+            </TrackedLink>
           )}
         </div>
 
@@ -341,6 +350,8 @@ export default async function PropertyPage({ params }) {
             )}
           </>
         )}
+
+        <PageFeedback kind="property" />
 
         <p className="text-13 text-muted">
           Information comes from public sources and the property&rsquo;s own pages, and may be out
