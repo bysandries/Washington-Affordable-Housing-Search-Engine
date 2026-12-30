@@ -38,3 +38,6 @@ output/
 # IMPORTANT:
 # We are intentionally NOT ignoring `data/seattle_housing.db` because Vercel requires the static SQLite database
 # file to be committed to the repository for the Next.js frontend to query it in production.
+
+# Generated code-graph output
+graphify-out/
