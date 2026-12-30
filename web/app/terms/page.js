@@ -1,4 +1,5 @@
 import ContentPage, { SectionNumber as Num } from '@/components/ContentPage'
+import { CONTACT_EMAIL, LEGAL_UPDATED, mailto } from '@/lib/contact'
 import { pageMetadata } from '@/lib/site'
 
 export const metadata = pageMetadata({
@@ -14,7 +15,7 @@ export default function TermsPage() {
       current="/terms"
       title="Terms of Service"
       subtitle="This site is for education and research only. Verify every detail directly with the property."
-      updated={{ iso: '2026-11-18', label: 'November 18, 2026' }}
+      updated={LEGAL_UPDATED}
     >
       <div className="content-prose mt-8">
         <p>
@@ -58,6 +59,52 @@ export default function TermsPage() {
         </h2>
         <p>
           We have not reviewed all of the sites linked to this website and are not responsible for the contents of any such linked site. The inclusion of any link does not imply endorsement by us of the site. Use of any such linked website is at the user’s own risk.
+        </p>
+
+        <h2>
+          <Num>6.</Num> Acceptable Use
+        </h2>
+        <p>You agree not to:</p>
+        <ul>
+          <li>attempt to gain unauthorized access to the website, its servers or its data, or probe, scan or test it for vulnerabilities without written permission;</li>
+          <li>interfere with the website’s operation, including by sending excessive automated requests, attempting to bypass rate limits, or overloading its API;</li>
+          <li>copy or republish the website’s data in bulk, or present it as an official or verified source; or</li>
+          <li>use the website to harass, discriminate against, or mislead any person.</li>
+        </ul>
+        <p>
+          We may block traffic that appears automated or abusive. If you have found a security issue, please report it privately to{' '}
+          <a className="link" href={mailto('Security report')}>{CONTACT_EMAIL}</a> instead of testing it further.
+        </p>
+
+        <h2>
+          <Num>7.</Num> No Housing Services
+        </h2>
+        <p>
+          This website does not own, manage, lease or advertise any property, take applications, keep waitlists, or decide eligibility. Listings describe what each property and the public sources report. Eligibility, rents and availability are determined only by the property and the program that governs it.
+        </p>
+
+        <h2>
+          <Num>8.</Num> Corrections and Removal
+        </h2>
+        <p>
+          Property owners and managers can ask us to correct or remove a listing or its photos at any time. See the{' '}
+          <a className="link" href="/contact">contact page</a> and the{' '}
+          <a className="link" href="/copyright">copyright policy</a>.
+        </p>
+
+        <h2>
+          <Num>9.</Num> Governing Law
+        </h2>
+        <p>
+          These terms are governed by the laws of the State of Washington, United States, without regard to its conflict-of-law rules.
+        </p>
+
+        <h2>
+          <Num>10.</Num> Changes and Contact
+        </h2>
+        <p>
+          We may update these terms; the date at the top shows the latest revision, and continued use after a change means you accept it. Questions:{' '}
+          <a className="link" href={mailto('Terms')}>{CONTACT_EMAIL}</a>.
         </p>
       </div>
     </ContentPage>

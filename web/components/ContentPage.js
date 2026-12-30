@@ -9,6 +9,9 @@ const PAGES = [
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],
   ['/disclaimer', 'Disclaimer'],
+  ['/accessibility', 'Accessibility'],
+  ['/copyright', 'Copyright'],
+  ['/contact', 'Contact'],
 ]
 
 /**

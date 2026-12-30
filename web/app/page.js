@@ -45,6 +45,8 @@ const FOOTER_LINKS = [
   { href: '/privacy', label: 'Privacy' },
   { href: '/terms', label: 'Terms' },
   { href: '/disclaimer', label: 'Disclaimer' },
+  { href: '/accessibility', label: 'Accessibility' },
+  { href: '/contact', label: 'Contact' },
 ]
 
 // Tailwind's lg and sm breakpoints, in em as in tailwind.config.js (so a

@@ -1,4 +1,5 @@
 import ContentPage, { SectionNumber as Num } from '@/components/ContentPage'
+import { CONTACT_EMAIL, LEGAL_UPDATED, mailto } from '@/lib/contact'
 import { pageMetadata } from '@/lib/site'
 
 export const metadata = pageMetadata({
@@ -14,7 +15,7 @@ export default function PrivacyPage() {
       current="/privacy"
       title="Privacy Policy"
       subtitle="No account and no cookies. Saved lists stay in your browser unless you share them."
-      updated={{ iso: '2026-08-17', label: 'August 17, 2026' }}
+      updated={LEGAL_UPDATED}
     >
       <div className="content-prose mt-8">
         <p>
@@ -78,10 +79,39 @@ export default function PrivacyPage() {
         </p>
 
         <h2>
-          <Num>7.</Num> Contact Us
+          <Num>7.</Num> If You Email Us
         </h2>
         <p>
-          Since this is a non-commercial educational project, there is no formal support or contact team.
+          If you email us, we receive your email address and whatever you include in the message. We use it only to reply and to act on your request (for example, a correction or removal), keep it only as long as needed for that, and never sell or share it.
+        </p>
+
+        <h2>
+          <Num>8.</Num> Security
+        </h2>
+        <p>
+          The site runs over HTTPS only, sets strict browser security headers, and limits how many requests a single visitor can make. Our hosting provider keeps short-lived request logs (including IP addresses) to protect the site from abuse; we do not combine them with any other data.
+        </p>
+
+        <h2>
+          <Num>9.</Num> Children
+        </h2>
+        <p>
+          This website is not directed to children under 13, and we do not knowingly collect personal information from them.
+        </p>
+
+        <h2>
+          <Num>10.</Num> Your Choices and Changes
+        </h2>
+        <p>
+          You can use the whole site without giving us any personal information. You can clear your saved lists at any time by clearing this site&rsquo;s data in your browser. If this policy changes, the date at the top will change with it.
+        </p>
+
+        <h2>
+          <Num>11.</Num> Contact Us
+        </h2>
+        <p>
+          Questions or requests about privacy:{' '}
+          <a className="link" href={mailto('Privacy')}>{CONTACT_EMAIL}</a>.
         </p>
       </div>
     </ContentPage>
