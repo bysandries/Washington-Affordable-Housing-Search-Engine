@@ -10,8 +10,9 @@ export async function GET(request, { params }) {
   if (limited) return limited
 
   const { id } = await params
-  // Property ids are positive whole numbers; anything else cannot match.
-  if (!/^\d{1,12}$/.test(id)) return json({ error: 'Not found' }, { status: 404 })
+  // Property ids are whole numbers (scraped buildings get negative ones);
+  // anything else cannot match.
+  if (!/^-?\d{1,16}$/.test(id)) return json({ error: 'Not found' }, { status: 404 })
   const property = await getPropertyById(id)
   if (!property) return json({ error: 'Not found' }, { status: 404 })
   return json(property)

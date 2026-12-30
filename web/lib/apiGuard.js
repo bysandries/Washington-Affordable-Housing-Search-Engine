@@ -48,7 +48,9 @@ export function json(body, init = {}) {
 // counts, so this is a backstop against one client hammering the API, not a
 // global limit; Vercel's firewall rules are the global one.
 const WINDOW_MS = 60_000
-const MAX_PER_WINDOW = 120
+// Generous, because a library or campus network puts many people behind one
+// address; a normal visit makes a handful of requests a minute.
+const MAX_PER_WINDOW = 300
 const MAX_TRACKED = 10_000
 const hits = new Map()
 
