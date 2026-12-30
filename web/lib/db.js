@@ -464,3 +464,84 @@ export async function getCities() {
   )
   return rows.map((r) => r.city)
 }
+
+// ---------------------------------------------------------------------------
+// Crawlable pages (property, city and county pages, sitemap, llms.txt). These
+// run at build time, so every page is static HTML served from the CDN.
+
+/** Every property's id, name, city and county, for paths and the sitemap. */
+export async function getPropertyIndex() {
+  const db = await getDb()
+  return execQuery(
+    db,
+    `SELECT id, building_name, city, county FROM properties ORDER BY id`
+  )
+}
+
+/**
+ * Properties for a list page, with their current listing summary: the lowest
+ * listed rent and how many apartments are available now.
+ */
+export async function getPlaceProperties({ city, county }) {
+  const db = await getDb()
+  const where = city ? 'p.city = ?' : 'p.county = ?'
+  return execQuery(
+    db,
+    `SELECT p.id, p.building_name, p.address, p.neighborhood, p.city, p.county,
+       p.program, p.amis, p.br_types, p.total_units, p.income_restricted_units,
+       (SELECT MIN(rent_min) FROM units u WHERE u.property_id = p.id
+          AND u.is_current = 1 AND u.rent_min > 0) AS min_rent,
+       (SELECT COUNT(*) FROM units u WHERE u.property_id = p.id AND u.is_current = 1
+          AND ${availableNowSql('u')}) AS available_now,
+       (SELECT COUNT(*) FROM units u WHERE u.property_id = p.id
+          AND u.is_current = 1) AS listing_count
+     FROM properties p WHERE ${where}
+     ORDER BY available_now DESC, (min_rent IS NULL), min_rent, p.building_name`,
+    [city || county]
+  )
+}
+
+/** Per-city and per-county counts for the browse pages and llms.txt. */
+export async function getPlaceSummaries() {
+  const db = await getDb()
+  return execQuery(
+    db,
+    `SELECT p.city, p.county, COUNT(*) AS properties,
+       SUM(CASE WHEN p.program != 'Market Rate' THEN 1 ELSE 0 END) AS affordable,
+       SUM(CASE WHEN EXISTS (SELECT 1 FROM units u WHERE u.property_id = p.id
+         AND u.is_current = 1 AND ${availableNowSql('u')}) THEN 1 ELSE 0 END) AS with_openings
+     FROM properties p
+     WHERE p.city IS NOT NULL AND p.city != ''
+     GROUP BY p.city, p.county
+     ORDER BY properties DESC, p.city`
+  )
+}
+
+/** Up to `limit` other properties in the same city, for "nearby" links. */
+export async function getNeighbors(property, limit = 6) {
+  const db = await getDb()
+  return execQuery(
+    db,
+    `SELECT id, building_name, address, neighborhood, program, city FROM properties
+     WHERE city = ? AND id != ?
+     ORDER BY (neighborhood = ?) DESC, building_name LIMIT ?`,
+    [property.city || '', property.id, property.neighborhood || '', limit]
+  )
+}
+
+/** Seattle's published income and rent limit schedules (MFTE, MHA/IZ). */
+export async function getLimitSchedules() {
+  const db = await getDb()
+  return {
+    income: tryQuery(
+      db,
+      `SELECT program, family_size, ami_pct, max_income, effective_date, source_url
+       FROM income_limits ORDER BY program, ami_pct, family_size`
+    ),
+    rent: tryQuery(
+      db,
+      `SELECT program, unit_size, ami_pct, max_rent, effective_date, source_url
+       FROM rent_limits ORDER BY program, ami_pct, unit_size`
+    ),
+  }
+}

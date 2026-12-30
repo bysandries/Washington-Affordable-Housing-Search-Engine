@@ -31,6 +31,20 @@ SeattleHousingScrapper/
     └── api/                   # REST API routes
 ```
 
+## Crawlable pages and SEO
+
+Besides the interactive search at `/`, the web app serves plain, server-rendered
+pages that search engines and AI assistants can read:
+
+- `/property/<name>-<id>`: one page per property (negative ids are written `n<id>`)
+- `/city/<slug>`, `/county/<slug>` and `/cities`: browse by place
+- `/guides/*`: income limits and how-to-apply guides
+- `/sitemap.xml`, `/robots.txt`, `/llms.txt`: generated from the database at build time
+
+Set `NEXT_PUBLIC_SITE_URL` in Vercel to the production domain so canonical URLs,
+the sitemap and link previews use it. Links of the form `/?place=<id>`,
+`/?city=<name>` and `/?q=<text>` open the search on a property, a city or a query.
+
 ## Quick Start
 
 ### Prerequisites

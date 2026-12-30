@@ -6,6 +6,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { getLastIndexedAt } from '@/lib/db'
 import { SITE_DESCRIPTION, SITE_NAME } from '@/lib/site'
+import { JsonLd, SITE_URL } from '@/lib/seo'
 import { TOKENS } from '@/lib/theme'
 
 // The pixel face, used only by the wordmark (components/Wordmark.js). Self
@@ -36,6 +37,7 @@ export const metadata = {
   },
   description: DESCRIPTION,
   applicationName: SITE_NAME,
+  alternates: { canonical: '/' },
   openGraph: {
     title: SITE_NAME,
     description: DESCRIPTION,
@@ -99,6 +101,22 @@ export default async function RootLayout({ children }) {
           screens as tall as the page, which then scrolls as one document. */}
       <body className="flex flex-col bg-canvas font-sans text-ink antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'WebSite',
+            name: SITE_NAME,
+            alternateName: 'WA Housing',
+            url: `${SITE_URL}/`,
+            description: DESCRIPTION,
+            inLanguage: 'en-US',
+            potentialAction: {
+              '@type': 'SearchAction',
+              target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/?q={search_term_string}` },
+              'query-input': 'required name=search_term_string',
+            },
+          }}
+        />
         <aside
           aria-label="Disclaimer"
           className="shrink-0 border-b border-edge bg-canvas px-4 py-1.5 text-center text-2xs text-muted sm:text-xs"

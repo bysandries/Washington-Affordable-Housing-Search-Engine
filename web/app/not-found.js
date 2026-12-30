@@ -4,6 +4,8 @@ import ContentPage from '@/components/ContentPage'
 // Affordable Housing Search".
 export const metadata = {
   title: 'Page not found',
+  robots: { index: false },
+  alternates: { canonical: null },
 }
 
 /**

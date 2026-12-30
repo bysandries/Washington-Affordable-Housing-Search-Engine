@@ -5,6 +5,8 @@ import { Icon } from '@/lib/theme'
 
 /* The project-information pages, in footer order. */
 const PAGES = [
+  ['/cities', 'Browse by city'],
+  ['/guides', 'Guides'],
   ['/about', 'About'],
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],
@@ -114,7 +116,7 @@ export default function ContentPage({ current, title, subtitle, updated, footerB
           {subtitle && <p className="mt-3 text-balance text-base text-accent-soft">{subtitle}</p>}
           {updated && (
             <p className="mt-4 text-13 text-muted">
-              Last updated{' '}
+              {updated.prefix || 'Last updated'}{' '}
               <time dateTime={updated.iso} className="font-mono">
                 {updated.label}
               </time>

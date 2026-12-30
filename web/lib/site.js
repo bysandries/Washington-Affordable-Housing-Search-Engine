@@ -37,6 +37,9 @@ export function pageMetadata({ title, description, path }) {
   return {
     title,
     description,
+    // Set on every page: the root layout's canonical ('/') would otherwise be
+    // inherited and point every page at the home page.
+    alternates: { canonical: path },
     openGraph: {
       title: fullTitle(title),
       description,

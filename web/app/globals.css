@@ -1193,6 +1193,69 @@
       height: 2.75rem;
     }
   }
+
+  /* Buttons inside prose keep their own colors, not the prose link style. */
+  .content-prose a.btn {
+    text-decoration-line: none;
+  }
+  .content-prose a.btn-primary {
+    color: rgb(var(--accent-ink));
+  }
+  .content-prose a.btn-secondary {
+    color: rgb(var(--muted));
+  }
+  .content-prose .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .content-prose .btn-row > * {
+    margin-top: 0;
+  }
+
+  /* Key facts on property pages: label / value rows. */
+  .content-prose dl.facts {
+    display: grid;
+    gap: 0;
+    border-top: 1px solid rgb(var(--edge));
+  }
+  .content-prose dl.facts > div {
+    display: grid;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgb(var(--edge));
+  }
+  .content-prose dl.facts dt {
+    color: rgb(var(--muted));
+    font-size: 0.8125rem;
+  }
+  .content-prose dl.facts dd {
+    color: rgb(var(--ink));
+  }
+
+  /* Data tables: scroll sideways on narrow screens instead of squeezing. */
+  .content-prose .table-scroll {
+    overflow-x: auto;
+  }
+  .content-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .content-prose th {
+    text-align: left;
+    color: rgb(var(--ink));
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .content-prose th,
+  .content-prose td {
+    padding: 0.4rem 0.75rem 0.4rem 0;
+    border-bottom: 1px solid rgb(var(--edge));
+    vertical-align: top;
+  }
 }
 
 @layer utilities {

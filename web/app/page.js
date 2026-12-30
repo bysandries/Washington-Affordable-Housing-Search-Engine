@@ -41,6 +41,8 @@ const DEFAULT_FILTERS = {
 }
 
 const FOOTER_LINKS = [
+  { href: '/cities', label: 'Browse by city' },
+  { href: '/guides', label: 'Guides' },
   { href: '/about', label: 'About' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/terms', label: 'Terms' },
@@ -334,6 +336,34 @@ export default function HomePage() {
         clearShareToken()
       })
     return () => { cancelled = true }
+  }, [])
+
+  // Links from the property, city and guide pages (and search engines'
+  // sitelinks search box): /?place=<id> opens that property, /?city=<name>
+  // filters to a city, /?q=<text> runs a search. Read once, then removed from
+  // the address bar like the share token.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const place = url.searchParams.get('place')
+    const city = url.searchParams.get('city')
+    const q = url.searchParams.get('q')
+    if (!place && !city && !q) return
+    if (city || q) {
+      setFilters((f) => ({
+        ...f,
+        city: city ? city.slice(0, 100) : f.city,
+        search: q ? q.slice(0, 200) : f.search,
+        page: 1,
+      }))
+    }
+    if (place && /^-?\d{1,16}$/.test(place)) {
+      const id = Number(place)
+      setSelectedId(id)
+      setDetailId(id)
+      trackEvent('property_opened', { source: 'link' })
+    }
+    for (const k of ['place', 'city', 'q']) url.searchParams.delete(k)
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [])
 
   // While viewing a shared list, "favorites" means theirs, not this browser's.
