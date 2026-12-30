@@ -15,7 +15,7 @@ let _db = null
  */
 function resolveAsset(candidates, label) {
   for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate)) return candidate
+    if (candidate && fs.existsSync(/* turbopackIgnore: true */ candidate)) return candidate
   }
   throw new Error(
     `Could not locate ${label}. Looked in:\n  ${candidates.filter(Boolean).join('\n  ')}\n` +
@@ -35,8 +35,8 @@ function wasmPath() {
   return resolveAsset(
     [
       fromPackage,
-      path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
-      path.join(process.cwd(), 'web', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+      path.join(/* turbopackIgnore: true */ process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+      path.join(/* turbopackIgnore: true */ process.cwd(), 'web', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
     ],
     'sql-wasm.wasm'
   )
@@ -46,8 +46,8 @@ function dbPath() {
   return resolveAsset(
     [
       process.env.SEATTLE_HOUSING_DB,
-      path.join(process.cwd(), 'data', 'seattle_housing.db'),
-      path.join(process.cwd(), 'web', 'data', 'seattle_housing.db'),
+      path.join(/* turbopackIgnore: true */ process.cwd(), 'data', 'seattle_housing.db'),
+      path.join(/* turbopackIgnore: true */ process.cwd(), 'web', 'data', 'seattle_housing.db'),
     ],
     'seattle_housing.db'
   )
@@ -57,7 +57,7 @@ async function getDb() {
   if (!_db) {
     const wasm = wasmPath()
     const SQL = await initSqlJs({ locateFile: () => wasm })
-    _db = new SQL.Database(fs.readFileSync(dbPath()))
+    _db = new SQL.Database(fs.readFileSync(/* turbopackIgnore: true */ dbPath()))
   }
   return _db
 }
@@ -209,7 +209,7 @@ export async function getProperties({
   }
   // Looked up by key, so an unknown value is ignored rather than interpolated.
   const withAffordable = hasAffordableTable(db)
-  if (incentive && withAffordable && INCENTIVE_SQL[incentive]) {
+  if (incentive && withAffordable && Object.hasOwn(INCENTIVE_SQL, incentive)) {
     whereParts.push(INCENTIVE_SQL[incentive])
   }
 
