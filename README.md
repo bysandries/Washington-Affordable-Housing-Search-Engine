@@ -96,19 +96,46 @@ python main.py fetch
 - Parses property data: building name, address, neighborhood, AMI levels, unit counts, coordinates, phone, website URL
 - Stores everything in SQLite (`data/seattle_housing.db`)
 
-#### Stage 2: Discover & Validate Websites
+#### Stage 2: Validate and Find Websites
 
-For properties without a website URL, searches DuckDuckGo to find their official site. For properties with a URL, validates it's reachable:
+Validate the websites the datasets give:
 
 ```bash
-python main.py discover
+python main.py discover --existing-only
 ```
 
-**What it does:**
-- Validates existing website URLs with HEAD/GET requests
-- Searches DuckDuckGo for properties missing websites using: `"{building_name}" "{address}" Seattle apartments`
-- Filters out listing aggregators (Zillow, Apartments.com, Trulia, etc.)
-- Updates `website_status` and `website_discovered` fields in the database
+Then find websites for properties that have none, or whose website is broken,
+only a listing-site page (Apartments.com and similar), or just the management
+company's home page:
+
+```bash
+python main.py orgsites            # OpenStreetMap + management company sites
+python main.py orgsites --redo     # search again for properties already matched
+```
+
+**How `orgsites` works:**
+- **OpenStreetMap:** Washington buildings tagged with a website, matched by
+  street address or by name within 400 m. The Overpass download is cached in
+  `output/` for a week.
+- **Management company sites:** nearly every property without a website names its
+  manager (WSHFC's management column). `scrapers/management_sites.json` maps each
+  manager to its site. The crawler reads the site's sitemap and its property
+  listing pages, loading JavaScript-drawn finders in a browser. It matches links by
+  name, by the listing card's heading, by a building domain such as
+  `liveatfoo.com`, or by the building's phone number on the card.
+- **Every match is checked:** the page must name the building and show its
+  street number or city. Parked and resold domains are rejected.
+- A website marked unreachable is retried first and kept if it loads again.
+- Results go to `website_discovered`, which the importers never overwrite.
+  The web app shows it in place of the dataset's website.
+
+`websites.py` cleans the dataset values on import. It drops email addresses
+typed into the website column, placeholders like "none provided", and domains in
+`BLOCKED_DOMAINS` that expired and now point somewhere unrelated.
+
+The old DuckDuckGo search behind a plain `python main.py discover` is still
+there, but it returns nothing for automated queries and its past results were
+mostly unrelated sites.
 
 #### Stage 3: Crawl Property Websites
 
@@ -117,6 +144,7 @@ Visits each property's website to index live unit availability, pricing, and squ
 ```bash
 python main.py scrape              # Crawl all properties
 python main.py scrape --limit 10   # Test with 10 properties
+python main.py scrape --discovered-only  # Only websites found by orgsites
 ```
 
 **What it does:**
@@ -274,6 +302,19 @@ python main.py pages --limit 20   # test run
 - Fetches the homepage plus up to 4 likely subpages (affordable housing, floor plans, leasing) per site
 - Records program mentions (MFTE/MHA/affordable), waitlist mentions, posted AMI percentages, and a context snippet into `affordable_page_info`
 - Read-only and polite: robots.txt-aware, throttled, no forms or contact — automated outreach stays disabled by design
+- Each URL is fetched once per run, even when several buildings share it
+- A JavaScript-only page or a bot check gets one try in a browser. If the bot
+  check is still there, the building is marked `blocked: bot protection` and
+  skipped; the crawler doesn't solve CAPTCHAs or disguise itself
+- Listing aggregators (Apartments.com, Rent.com and similar) are skipped (`skipped: listing site`):
+  their terms forbid automated access
+- An expired certificate on a domain that only redirects is retried over HTTP,
+  which follows the redirect to the new, verified site
+- When a site fails, the building keeps its last good result instead of losing it
+
+The crawler identifies itself as `Mozilla/5.0 (compatible; WAHousingSearch/1.0; +<site>/about#crawler)`.
+Sites can address it in robots.txt as `User-agent: WAHousingSearch`. The old
+`WAHousingSearchEngine/1.0 (...) Mozilla/5.0` string was rejected with 406 by some firewalls.
 
 
 ### Running the Full Pipeline

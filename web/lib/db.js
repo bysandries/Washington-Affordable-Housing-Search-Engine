@@ -13,6 +13,12 @@ let _db = null
  * process.cwd() is the project root, so try each plausible location and fail
  * with the full list rather than a bare ENOENT.
  */
+
+// A website found by the crawler (scrapers/org_sites.py) is set only when the
+// dataset gives none, or one that is broken or just a listing-site page, and
+// only after the page was checked to name the building. Prefer it then.
+const WEBSITE_SQL = `COALESCE(NULLIF(p.website_discovered, ''), p.website)`
+
 function resolveAsset(candidates, label) {
   for (const candidate of candidates) {
     if (candidate && fs.existsSync(/* turbopackIgnore: true */ candidate)) return candidate
@@ -265,7 +271,7 @@ export async function getProperties({
     SELECT
       p.id, p.building_name, p.address, p.neighborhood, p.program,
       p.amis, p.br_types, p.total_units, p.income_restricted_units,
-      p.expiration_date, p.website, p.phone, p.lat, p.long,
+      p.expiration_date, ${WEBSITE_SQL} AS website, p.phone, p.lat, p.long,
       p.owner_management, p.city, p.state, p.county, p.data_source,
       ${withAffordable ? INCENTIVE_FLAGS_SQL + ',' : ''}
       ${minRent},
@@ -357,6 +363,7 @@ function tryQuery(db, sql, params = []) {
 export async function getPropertyById(id) {
   const db = await getDb()
   const property = execQueryOne(db, 'SELECT * FROM properties WHERE id = ?', [Number(id)])
+  if (property?.website_discovered) property.website = property.website_discovered
   if (!property) return null
   // Only the newest scrape of each source; soonest-available first.
   const units = execQuery(

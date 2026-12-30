@@ -47,9 +47,14 @@ RENT_LIMIT_PDFS = {
     ),
 }
 
+# The usual crawler form: a product token plus a page that explains the crawler.
+# The old "WAHousingSearchEngine/1.0 (...) Mozilla/5.0" string was rejected with
+# 406 by some web application firewalls.
+SITE_URL = os.getenv("SITE_URL", "https://washington-affordable-housing-search.vercel.app")
+ROBOTS_AGENT = "WAHousingSearch"
 USER_AGENT = os.getenv(
     "USER_AGENT",
-    "WAHousingSearchEngine/1.0 (Educational Research Project) Mozilla/5.0",
+    f"Mozilla/5.0 (compatible; {ROBOTS_AGENT}/1.0; +{SITE_URL}/about#crawler)",
 )
 
 SCRAPE_CONCURRENCY = int(os.getenv("SCRAPE_CONCURRENCY", "2"))

@@ -897,7 +897,27 @@ def replace_unit_qualifications(conn: sqlite3.Connection, quals: list[UnitQualif
     )
 
 
-def replace_affordable_page_info(conn: sqlite3.Connection, rows: list[AffordablePageInfo]) -> None:
+def replace_affordable_page_info(conn: sqlite3.Connection, rows: list[AffordablePageInfo]) -> int:
+    """Replace the page info with a new crawl, except where the new crawl
+    failed and an earlier one worked: a site that is down or blocking today
+    keeps the last good result instead of losing it. Returns how many were kept."""
+    # Keyed by property and name: `affordable` renumbers building ids each run.
+    previous = {
+        (r["property_id"], r["building_name"]): dict(r)
+        for r in conn.execute("SELECT * FROM affordable_page_info WHERE status='ok'")
+    }
+    params, kept = [], 0
+    for r in rows:
+        row = {**vars(r),
+               "mentions_mfte": int(r.mentions_mfte),
+               "mentions_mha": int(r.mentions_mha),
+               "mentions_affordable": int(r.mentions_affordable),
+               "has_waitlist_mention": int(r.has_waitlist_mention)}
+        old = previous.get((r.property_id, r.building_name))
+        if r.status != "ok" and r.status != "no_website" and old:
+            row = {**{k: old[k] for k in row}, "building_id": r.building_id}
+            kept += 1
+        params.append(row)
     conn.execute("DELETE FROM affordable_page_info")
     conn.executemany(
         """
@@ -911,15 +931,9 @@ def replace_affordable_page_info(conn: sqlite3.Connection, rows: list[Affordable
             :ami_mentions, :info_url, :snippet, :status, :scraped_at
         )
         """,
-        [
-            {**vars(r),
-             "mentions_mfte": int(r.mentions_mfte),
-             "mentions_mha": int(r.mentions_mha),
-             "mentions_affordable": int(r.mentions_affordable),
-             "has_waitlist_mention": int(r.has_waitlist_mention)}
-            for r in rows
-        ],
+        params,
     )
+    return kept
 
 
 def upsert_rent_limits(conn: sqlite3.Connection, limits: list[RentLimit]) -> None:

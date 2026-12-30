@@ -57,6 +57,21 @@ export default async function AboutPage() {
             We combine several public datasets: the City of Seattle’s ArcGIS open data portal, the Washington State Housing Finance Commission’s list of active tax-credit (LIHTC) properties covering all 39 counties, and HUD’s Resource Locator for the coordinates behind them. Our search engine then automatically crawls and indexes the public websites of property management companies — the same way general web search engines do — to surface real-time availability and pricing information.
           </p>
 
+          <h2 id="crawler">For website owners: our crawler</h2>
+          <p>
+            Our crawler identifies itself as <code>WAHousingSearch/1.0</code> and links back to this
+            page. It reads only public pages, follows <code>robots.txt</code> (you can address rules
+            to <code>User-agent: WAHousingSearch</code>), waits between requests to the same site,
+            and never submits forms or signs in. Pages that need JavaScript are loaded in a
+            standard browser that sends the same identifier. If a site still shows a
+            bot-protection check, the crawler skips it: it does not solve CAPTCHAs or disguise
+            itself. It does not crawl listing sites whose terms forbid automated access.
+          </p>
+          <p>
+            To correct, update or remove a listing, or to ask us to stop crawling your site, see
+            the <a href="/contact">contact page</a>.
+          </p>
+
           <h2>Educational & Research Purposes Only</h2>
           <p>
             This website is built <strong>strictly for educational and research purposes</strong>. The information presented here is gathered automatically and may not be 100% accurate or up to date. Property management companies frequently change their pricing, fees, and availability without warning.

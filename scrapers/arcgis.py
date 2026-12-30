@@ -10,6 +10,7 @@ from rich.progress import track
 import db
 from config import ARCGIS_FEATURE_URL, HEADERS, REQUEST_TIMEOUT
 from models import Property
+from websites import clean_website
 
 console = Console()
 
@@ -28,7 +29,7 @@ def _stable_id(attrs: dict) -> int:
 
 def _parse_property(attrs: dict) -> Property:
     bname = attrs.get("Building_Name") or ""
-    website = attrs.get("Website") or ""
+    website = clean_website(attrs.get("Website"))
     
     if "arboreal" in bname.lower() and "tod" in bname.lower():
         website = "https://arboreal.management/properties/tod-apartments"

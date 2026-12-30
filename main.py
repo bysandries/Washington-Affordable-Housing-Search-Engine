@@ -11,6 +11,7 @@ Usage:
                                       (aliases: mfte, mha)
     python main.py rentlimits         Fetch official MFTE/MHA income & rent limit schedules
     python main.py qualify            Recompute per-building qualification info (rents + income limits)
+    python main.py orgsites           Find websites for properties with none (OpenStreetMap + management company sites)
     python main.py pages              Scrape property websites for posted MFTE/MHA info & waitlists
     python main.py all                Run fetch + discover + scrape in sequence
     python main.py export             Export combined data to output/
@@ -35,6 +36,12 @@ def cmd_discover(args: argparse.Namespace) -> None:
     run(only_with_website=getattr(args, "existing_only", False))
 
 
+def cmd_orgsites(args: argparse.Namespace) -> None:
+    from scrapers.org_sites import run
+    run(use_osm=not getattr(args, "no_osm", False), redo=getattr(args, "redo", False),
+        use_companies=not getattr(args, "osm_only", False))
+
+
 def cmd_scrape(args: argparse.Namespace) -> None:
     from scrapers.property_scraper import run
     shard = None
@@ -43,7 +50,8 @@ def cmd_scrape(args: argparse.Namespace) -> None:
         if not 0 <= k < n:
             raise SystemExit("--shard must be K/N with 0 <= K < N")
         shard = (k, n)
-    run(limit=args.limit, source=getattr(args, "source", None), shard=shard)
+    run(limit=args.limit, source=getattr(args, "source", None), shard=shard,
+        discovered_only=getattr(args, "discovered_only", False))
 
 def cmd_appfolio(_args: argparse.Namespace) -> None:
     from scrapers.appfolio_master import run
@@ -303,6 +311,11 @@ def main() -> None:
         metavar="K/N",
         help="Crawl only slice K of N (0-based), to run N crawls in parallel",
     )
+    scrape_p.add_argument(
+        "--discovered-only",
+        action="store_true",
+        help="Only properties whose website was found by `orgsites`",
+    )
 
     sub.add_parser("appfolio", help="Scrape master AppFolio property management pages")
     sub.add_parser(
@@ -324,6 +337,11 @@ def main() -> None:
     all_p = sub.add_parser("all", help="Run fetch + discover + scrape")
     all_p.add_argument("--limit", type=int, default=None, help="Limit for scrape step")
 
+    org_p = sub.add_parser("orgsites", help="Find websites for properties with none (OpenStreetMap + management company sites)")
+    org_p.add_argument("--no-osm", action="store_true", help="Skip the OpenStreetMap lookup")
+    org_p.add_argument("--redo", action="store_true", help="Search again for properties already matched")
+    org_p.add_argument("--osm-only", action="store_true", help="Only the OpenStreetMap lookup")
+
     sub.add_parser("export", help="Export results to CSV/JSON")
     sub.add_parser("stats", help="Show database statistics")
 
@@ -341,6 +359,7 @@ def main() -> None:
         "qualify": cmd_qualify,
         "lihi": cmd_lihi,
         "pages": cmd_pages,
+        "orgsites": cmd_orgsites,
         "scrape": cmd_scrape,
         "all": cmd_all,
         "export": cmd_export,

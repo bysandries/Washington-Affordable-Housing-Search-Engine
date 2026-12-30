@@ -13,7 +13,6 @@ import asyncio
 import re
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
-from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup
@@ -23,6 +22,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 import availability
 import db
 from config import HEADERS, REQUEST_TIMEOUT, SCRAPE_CONCURRENCY, REQUEST_DELAY, USER_AGENT
+from robots import allowed as robots_allowed, fetch_robots
 from models import UnitListing
 
 console = Console()
@@ -374,7 +374,9 @@ async def _fetch_html_playwright(url: str) -> tuple[str | None, str]:
 
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=True)
-            page = await browser.new_page(extra_http_headers=HEADERS)
+            # Same identifier as the plain requests, in the headers and in
+            # navigator.userAgent: the browser is for JavaScript, not disguise.
+            page = await browser.new_page(user_agent=USER_AGENT, extra_http_headers=HEADERS)
             try:
                 # Use domcontentloaded (faster) with a generous timeout
                 await page.goto(url, wait_until="domcontentloaded", timeout=45000)
@@ -417,22 +419,10 @@ def _is_bot_wall(html: str) -> bool:
 ROBOTS_CACHE = {}
 
 async def _can_fetch(client: httpx.AsyncClient, url: str) -> bool:
-    parsed = urlparse(url)
-    domain = parsed.netloc
-    if domain in ROBOTS_CACHE:
-        return ROBOTS_CACHE[domain].can_fetch(USER_AGENT, url)
-        
-    robots_url = f"{parsed.scheme}://{domain}/robots.txt"
-    rp = RobotFileParser(url=robots_url)
-    try:
-        resp = await client.get(robots_url, follow_redirects=True, timeout=10)
-        if resp.status_code < 400:
-            rp.parse(resp.text.splitlines())
-    except Exception:
-        pass
-    
-    ROBOTS_CACHE[domain] = rp
-    return rp.can_fetch(USER_AGENT, url)
+    domain = urlparse(url).netloc
+    if domain not in ROBOTS_CACHE:
+        ROBOTS_CACHE[domain] = await fetch_robots(client, url)
+    return robots_allowed(ROBOTS_CACHE[domain], url)
 
 
 async def _scrape_property(
@@ -549,6 +539,7 @@ def run(
     limit: int | None = None,
     source: str | None = None,
     shard: tuple[int, int] | None = None,
+    discovered_only: bool = False,
 ) -> None:
     """Scrape property websites for availability.
 
@@ -561,6 +552,9 @@ def run(
     if source:
         source_clause = "AND IFNULL(data_source, 'seattle_oh') = ?"
         params.append(source)
+    if discovered_only:
+        # Only the websites `main.py orgsites` found, to crawl them right away.
+        source_clause += " AND IFNULL(website_discovered, '') != ''"
     with db.db_conn() as conn:
         rows = conn.execute(
             f"""

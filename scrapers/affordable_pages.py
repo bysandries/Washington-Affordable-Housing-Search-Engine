@@ -9,9 +9,9 @@ mention. Read-only, robots.txt-aware, throttled — no forms, no contact.
 
 import asyncio
 import re
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
-from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup
@@ -19,8 +19,10 @@ from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 import db
-from config import HEADERS, REQUEST_DELAY, REQUEST_TIMEOUT, SCRAPE_CONCURRENCY, USER_AGENT
+from config import HEADERS, REQUEST_DELAY, REQUEST_TIMEOUT, SCRAPE_CONCURRENCY, SKIP_DOMAINS
+from robots import allowed as robots_allowed, fetch_robots
 from models import AffordablePageInfo
+from scrapers.property_scraper import _fetch_html_playwright, _is_bot_wall, _is_js_shell
 
 console = Console()
 
@@ -51,17 +53,79 @@ def _clean_url(url: str) -> str | None:
     return url
 
 
+_ROBOTS: dict[str, asyncio.Task] = {}
+
+
 async def _robots_allowed(client: httpx.AsyncClient, url: str) -> bool:
+    host = urlparse(url).netloc
+    if host not in _ROBOTS:
+        _ROBOTS[host] = asyncio.ensure_future(fetch_robots(client, url))
+    return robots_allowed(await _ROBOTS[host], url)
+
+
+class Blocked(Exception):
+    """The site answered with a bot-protection page even in a real browser."""
+
+
+class HTTPError(Exception):
+    def __init__(self, status: int):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+
+@dataclass
+class Page:
+    url: str
+    html: str
+    content_type: str
+
+
+# Several buildings often share one website (a phase I and II, or a company
+# page). Fetch each URL once per run instead of once per building, which is
+# also what tripped the 429 rate limits.
+_PAGE_CACHE: dict[str, asyncio.Task] = {}
+
+
+def _is_aggregator(url: str) -> bool:
+    host = urlparse(url).netloc.lower()
+    return any(host == d or host.endswith("." + d) for d in SKIP_DOMAINS)
+
+
+async def _get_once(client: httpx.AsyncClient, url: str) -> Page:
     try:
-        root = f"{urlparse(url).scheme}://{urlparse(url).netloc}"
-        resp = await client.get(urljoin(root, "/robots.txt"))
-        if resp.status_code != 200:
-            return True
-        rp = RobotFileParser()
-        rp.parse(resp.text.splitlines())
-        return rp.can_fetch(USER_AGENT, url)
-    except Exception:
-        return True
+        resp = await client.get(url)
+    except httpx.ConnectError as e:
+        # An expired or mismatched certificate on an old domain that now only
+        # redirects elsewhere: plain HTTP follows the redirect to the new site,
+        # which is verified as usual. Never sends anything but a GET.
+        msg = str(e).upper()
+        if url.startswith("https://") and ("CERTIFICATE" in msg or "SSL" in msg):
+            resp = await client.get("http://" + url[len("https://"):])
+        else:
+            raise
+    if resp.headers.get("x-vercel-mitigated") == "challenge" or "sgcaptcha" in resp.text[:2000]:
+        raise Blocked()  # Vercel / SiteGround bot check, not a rate limit
+    if resp.status_code == 429:
+        wait = min(int(resp.headers.get("retry-after", "20") or 20), 60)
+        await asyncio.sleep(wait)
+        resp = await client.get(url)
+    ctype = resp.headers.get("content-type", "")
+    if resp.status_code in (403, 503) or (resp.status_code == 200 and "html" in ctype and _is_js_shell(resp.text)):
+        if resp.status_code != 200 or _is_bot_wall(resp.text):
+            html, final = await _fetch_html_playwright(url)
+            if html and not _is_bot_wall(html):
+                return Page(final, html, "text/html")
+            raise Blocked()
+    if resp.status_code >= 400:
+        raise HTTPError(resp.status_code)
+    return Page(str(resp.url), resp.text, ctype)
+
+
+async def _get(client: httpx.AsyncClient, url: str) -> Page:
+    task = _PAGE_CACHE.get(url)
+    if task is None:
+        task = _PAGE_CACHE[url] = asyncio.ensure_future(_get_once(client, url))
+    return await task
 
 
 def _analyze(text: str) -> dict:
@@ -85,7 +149,11 @@ def _snippet(text: str) -> str:
 
 async def _scrape_building(client: httpx.AsyncClient, sem: asyncio.Semaphore, b) -> AffordablePageInfo:
     now = datetime.now(timezone.utc).isoformat()
-    website = _clean_url(b["website"]) or _clean_url(b["prop_website"])
+    # Prefer the building's own site over a listing aggregator: aggregators
+    # forbid automated access and block it, and they rarely say anything about
+    # the affordable program anyway.
+    choices = [u for u in (_clean_url(b["website"]), _clean_url(b["prop_website"])) if u]
+    website = next((u for u in choices if not _is_aggregator(u)), choices[0] if choices else None)
 
     def result(**kw):
         base = dict(
@@ -100,16 +168,17 @@ async def _scrape_building(client: httpx.AsyncClient, sem: asyncio.Semaphore, b)
 
     if not website:
         return result(status="no_website")
+    if _is_aggregator(website):
+        return result(status="skipped: listing site")
 
     async with sem:
         try:
             if not await _robots_allowed(client, website):
                 return result(status="robots_disallowed")
 
-            resp = await client.get(website)
-            resp.raise_for_status()
-            soup = BeautifulSoup(resp.text, "html.parser")
-            base_url = str(resp.url)
+            page = await _get(client, website)
+            soup = BeautifulSoup(page.html, "html.parser")
+            base_url = page.url
             host = urlparse(base_url).netloc
 
             # candidate subpages: same-site links whose href/text look relevant
@@ -128,9 +197,9 @@ async def _scrape_building(client: httpx.AsyncClient, sem: asyncio.Semaphore, b)
             for url in candidates:
                 await asyncio.sleep(REQUEST_DELAY)
                 try:
-                    sub = await client.get(url)
-                    if sub.status_code == 200 and "html" in sub.headers.get("content-type", ""):
-                        pages.append((url, BeautifulSoup(sub.text, "html.parser").get_text(" ", strip=True)))
+                    sub = await _get(client, url)
+                    if "html" in sub.content_type:
+                        pages.append((url, BeautifulSoup(sub.html, "html.parser").get_text(" ", strip=True)))
                 except Exception:
                     continue
 
@@ -149,6 +218,10 @@ async def _scrape_building(client: httpx.AsyncClient, sem: asyncio.Semaphore, b)
             merged.info_url = best_url
             merged.snippet = best_snippet
             return merged
+        except Blocked:
+            return result(status="blocked: bot protection")
+        except HTTPError as e:
+            return result(status=f"error: HTTP {e.status}")
         except Exception as e:
             return result(status=f"error: {type(e).__name__}")
         finally:
@@ -193,8 +266,13 @@ def run(limit: int | None = None) -> None:
     rows = asyncio.run(_run_async(limit))
 
     with db.db_conn() as conn:
-        db.replace_affordable_page_info(conn, rows)
+        kept = db.replace_affordable_page_info(conn, rows)
 
+    from collections import Counter
+    for status, n in Counter(r.status for r in rows if r.status != "ok").most_common():
+        console.print(f"  {status}: {n}")
+    if kept:
+        console.print(f"  kept the last good result for {kept} of those")
     ok = sum(1 for r in rows if r.status == "ok")
     mha = sum(1 for r in rows if r.mentions_mha)
     mfte = sum(1 for r in rows if r.mentions_mfte)

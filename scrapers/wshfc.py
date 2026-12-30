@@ -29,6 +29,7 @@ import db
 from addresses import address_key
 from config import HEADERS, HUD_LIHTC_FEATURE_URL, WSHFC_PROPERTY_LIST_URL
 from models import WshfcProperty
+from websites import clean_website
 
 console = Console()
 
@@ -68,13 +69,8 @@ def _int(value) -> int | None:
 
 
 def _normalize_website(raw: str) -> str:
-    """WSHFC records bare hosts, and occasionally a typo'd TLD."""
-    site = _clean(raw)
-    if not site or site.lower() in {"n/a", "none", "na"}:
-        return ""
-    if not re.match(r"^https?://", site, re.I):
-        site = "http://" + site.lstrip("/")
-    return site
+    """WSHFC records bare hosts, typos and sometimes an email; see websites.py."""
+    return clean_website(_clean(raw))
 
 
 def _ami_summary(row) -> str:
