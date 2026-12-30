@@ -20,9 +20,11 @@ AFFORDABLE_UNITS_FEATURE_URL = (
 # project website for roughly half of them) but publishes no coordinates; the
 # HUD layer covers the same LIHTC portfolio with geometry, so the two are joined
 # on address. The WSHFC filename carries a revision date and changes when they
-# republish — relink from https://www.wshfc.org/managers/resources.htm
+# republish — relink from
+# https://wshfc.org/property-management-compliance/renter-resources
 WSHFC_PROPERTY_LIST_URL = (
-    "https://www.wshfc.org/managers/Other/Active%20Project%20List_forwebsite_2-2-26.xlsx"
+    "https://wshfc.org/sites/default/files/2026-04/"
+    "Active%2520Project%2520List_forwebsite_2-2-26.xlsx"
 )
 HUD_LIHTC_FEATURE_URL = (
     "https://egis.hud.gov/arcgis/rest/services/hrl/HudResourceLocator/MapServer/3/query"

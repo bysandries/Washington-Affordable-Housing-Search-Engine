@@ -17,6 +17,10 @@ import io
 import re
 from datetime import datetime, timezone
 
+import os
+import ssl
+
+import certifi
 import httpx
 import pandas as pd
 from rich.console import Console
@@ -96,12 +100,30 @@ def _fetch_wshfc() -> pd.DataFrame:
     return df
 
 
+# egis.hud.gov does not send its intermediate certificate, so a normal
+# verified request fails. Trust the public CA bundle plus that one published
+# intermediate (from cacerts.digicert.com), rather than turning verification
+# off.
+_HUD_INTERMEDIATE = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)),
+    "certs",
+    "geotrust-g5-tls-rsa4096-sha384-2022-ca1.pem",
+)
+
+
+def _hud_ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    if os.path.exists(_HUD_INTERMEDIATE):
+        ctx.load_verify_locations(cafile=_HUD_INTERMEDIATE)
+    return ctx
+
+
 def _fetch_hud_coordinates() -> dict[str, tuple[float, float]]:
     """address key -> (lat, long) for Washington LIHTC properties."""
     console.print("[cyan]Fetching HUD LIHTC coordinates…[/]")
     coords: dict[str, tuple[float, float]] = {}
     offset = 0
-    with httpx.Client(headers=HEADERS, timeout=90) as client:
+    with httpx.Client(headers=HEADERS, timeout=90, verify=_hud_ssl_context()) as client:
         while True:
             res = client.get(
                 HUD_LIHTC_FEATURE_URL,

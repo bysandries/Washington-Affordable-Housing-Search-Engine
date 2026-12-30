@@ -37,7 +37,13 @@ def cmd_discover(args: argparse.Namespace) -> None:
 
 def cmd_scrape(args: argparse.Namespace) -> None:
     from scrapers.property_scraper import run
-    run(limit=args.limit, source=getattr(args, "source", None))
+    shard = None
+    if getattr(args, "shard", None):
+        k, n = (int(x) for x in args.shard.split("/"))
+        if not 0 <= k < n:
+            raise SystemExit("--shard must be K/N with 0 <= K < N")
+        shard = (k, n)
+    run(limit=args.limit, source=getattr(args, "source", None), shard=shard)
 
 def cmd_appfolio(_args: argparse.Namespace) -> None:
     from scrapers.appfolio_master import run
@@ -290,6 +296,12 @@ def main() -> None:
         choices=["seattle_oh", "wshfc", "appfolio"],
         default=None,
         help="Restrict to one data source instead of every property",
+    )
+    scrape_p.add_argument(
+        "--shard",
+        default=None,
+        metavar="K/N",
+        help="Crawl only slice K of N (0-based), to run N crawls in parallel",
     )
 
     sub.add_parser("appfolio", help="Scrape master AppFolio property management pages")

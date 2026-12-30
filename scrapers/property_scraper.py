@@ -545,7 +545,11 @@ async def _run_async(rows: list, limit: int | None) -> None:
     console.print(f"[bold green]Scraping complete for {len(rows)} properties.[/]")
 
 
-def run(limit: int | None = None, source: str | None = None) -> None:
+def run(
+    limit: int | None = None,
+    source: str | None = None,
+    shard: tuple[int, int] | None = None,
+) -> None:
     """Scrape property websites for availability.
 
     `source` restricts the run to one data_source (seattle_oh / wshfc /
@@ -577,6 +581,12 @@ def run(limit: int | None = None, source: str | None = None) -> None:
             "[yellow]No properties with valid websites. Run 'fetch' and 'discover' first.[/]"
         )
         return
+
+    # `shard` (k, n) keeps every n-th property starting at k, so n processes
+    # can crawl disjoint slices in parallel (each still polite per site).
+    if shard:
+        k, n = shard
+        rows = [r for i, r in enumerate(rows) if i % n == k]
 
     count = len(rows) if not limit else min(limit, len(rows))
     console.print(f"[cyan]Scraping {count} property websites...[/]")
